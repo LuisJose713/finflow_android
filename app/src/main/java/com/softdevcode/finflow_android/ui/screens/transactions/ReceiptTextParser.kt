@@ -11,6 +11,15 @@ import java.util.Locale
 object ReceiptTextParser {
     data class Draft(val title: String, val amount: String?)
 
+    private val payableLabel = Regex(
+        """^(?:(?:(?:valor|importe|saldo)\s+)?(?:total\s+)?a\s+pagar|total\s+(?:de\s+la\s+)?factura)\b(.*)$"""
+    )
+    private val totalLabel = Regex("""^(?:(?:gran|importe|valor)\s+)?total\b(.*)$""")
+    private val money = Regex("""\s*[:=]?\s*(?:cop\s*)?\$?\s*([0-9]+(?:[.,][0-9]+)*)(?:\s+cop)?\s*""")
+    private val plainAmount = Regex("""[0-9]+(?:[.,][0-9]{1,2})?""")
+    private val colombianAmount = Regex("""[0-9]{1,3}(?:\.[0-9]{3})+(?:,[0-9]{1,2})?""")
+    private val englishAmount = Regex("""[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?""")
+
     fun parse(text: String): Draft? {
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
         if (lines.isEmpty()) return null
@@ -22,29 +31,24 @@ object ReceiptTextParser {
                     "cliente", "subtotal", "total", "cajero").none { normalized.contains(it) }
         }?.take(80) ?: "Compra de factura"
 
-        // Never mistake an arbitrary line-item price for the payable total.
-        val totalLine = lines.lastOrNull { line ->
-            val value = normalize(line)
-            (value.contains("total") && !value.contains("subtotal")) ||
-                value.contains("valor a pagar")
-        }
-        val candidate = totalLine?.let { line ->
-            Regex("""\d[\d.,]*""").findAll(line).lastOrNull()?.value
-        }
-        return Draft(merchant, candidate?.let(::amount))
+        val normalized = lines.map(::normalize)
+        val totals = normalized.mapNotNull { payableLabel.matchEntire(it)?.groupValues?.get(1) }
+            .ifEmpty { normalized.mapNotNull { totalLabel.matchEntire(it)?.groupValues?.get(1) } }
+        // Leave the amount blank when several plausible totals disagree.
+        val amount = totals.mapNotNull { money.matchEntire(it)?.groupValues?.get(1)?.let(::amount) }
+            .distinct().singleOrNull()
+        return Draft(merchant, amount)
     }
 
     private fun amount(token: String): String? {
-        val clean = token.trim().trimEnd(',', '.')
-        val separator = clean.indexOfLast { it == ',' || it == '.' }
-        val number = if (separator < 0) clean
-        else {
-            val tail = clean.length - separator - 1
-            if (tail in 1..2) clean.take(separator).filter(Char::isDigit) + "." + clean.drop(separator + 1)
-            else clean.filter(Char::isDigit)
+        val number = when {
+            plainAmount.matches(token) -> token.replace(',', '.')
+            colombianAmount.matches(token) -> token.replace(".", "").replace(',', '.')
+            englishAmount.matches(token) -> token.replace(",", "")
+            else -> return null
         }
         return runCatching { BigDecimal(number) }.getOrNull()
-            ?.takeIf { it.signum() > 0 && it <= BigDecimal("1000000000000") && it.scale() <= 2 }
+            ?.takeIf { it.signum() > 0 && it <= BigDecimal("1000000000000") }
             ?.stripTrailingZeros()?.toPlainString()
     }
 

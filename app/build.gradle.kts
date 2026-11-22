@@ -24,8 +24,8 @@ android {
         applicationId = "com.softdevcode.finflow_android"
         minSdk = 24
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.2.12-beta"
+        versionCode = 15
+        versionName = "1.2.13-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

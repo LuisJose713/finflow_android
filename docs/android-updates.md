@@ -46,8 +46,9 @@ debe conservar el mismo identificador de paquete y la misma firma.
    no permite actualizar una instalación existente.
 3. Crear un borrador de release desde `main`, con etiqueta `v` + `versionName`
    (por ejemplo `v1.2.3-finflow`). Escribir las novedades en su descripción.
-4. Adjuntar **una sola APK firmada** con un nombre sencillo, por ejemplo
-   `FinFlow-1.2.3.apk`, y publicar la release como estable y la más reciente.
+4. Adjuntar **una sola APK firmada**, con el nombre `app-release.apk`, y publicar
+   la release como estable y la más reciente. Ese nombre permite que funcione
+   el [enlace de descarga compartido](https://finflow-opal-five.vercel.app/descargar-android).
 5. El workflow **Publish Android update notice (existing APK)** comprueba la
    firma y el identificador, lee la versión real de la APK y publica
    `finflow-update.json` con tamaño y SHA-256. No compila ni genera APKs.

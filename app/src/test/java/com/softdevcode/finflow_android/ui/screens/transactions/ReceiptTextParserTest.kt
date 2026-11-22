@@ -29,6 +29,24 @@ class ReceiptTextParserTest {
         assertEquals("12345.67", parsed?.amount)
     }
 
+    @Test fun prefersAmountDueOverCountsTaxesAndPaymentInformation() {
+        val text = """
+            TIENDA
+            TOTAL A PAGAR: COP 50.500,13
+            TOTAL ARTÍCULOS 4
+            IVA TOTAL $5.000
+            TOTAL PAGO EFECTIVO $60.000
+        """.trimIndent()
+        assertEquals("50500.13", ReceiptTextParser.parse(text)?.amount)
+        assertNull(ReceiptTextParser.parse("TIENDA\nTOTAL ARTÍCULOS 4")?.amount)
+    }
+
+    @Test fun leavesUncertainOrMalformedAmountsBlank() {
+        assertNull(ReceiptTextParser.parse("TIENDA\nTOTAL 12.000\nTOTAL 15.000")?.amount)
+        assertNull(ReceiptTextParser.parse("TIENDA\nTOTAL $12.34.567")?.amount)
+        assertNull(ReceiptTextParser.parse("TIENDA\nTOTAL $-12.000")?.amount)
+    }
+
     @Test fun rejectsEmptyText() {
         assertNull(ReceiptTextParser.parse("  \n \t  "))
     }
